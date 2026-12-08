@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environments
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Datasets
+data/raw/*
+data/processed/*
+
+# Generated outputs
+results/figures/*
+results/metrics/*
+checkpoints/
+*.pt
+*.pth
+
+# Credentials
+.env
+.env.*
+
+# Operating system
+.DS_Store
+
+# IDE
+.vscode/
+
+# Tests
+.pytest_cache/
+
+# Keep empty directories
+!.gitkeep
