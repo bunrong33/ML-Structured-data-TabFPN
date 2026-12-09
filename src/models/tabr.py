@@ -7,6 +7,7 @@ retrieval over the training candidate bank, key-difference value correction,
 and residual MLP prediction blocks.
 """
 
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Literal
@@ -342,6 +343,7 @@ class TabREstimator:
         y_val: np.ndarray | None = None,
         checkpoint_path: str | Path | None = None,
         history_path: str | Path | None = None,
+        epoch_callback: Callable[[int, float], None] | None = None,
     ) -> "TabREstimator":
         """Fit TabR with training-only retrieval, early stopping, and checkpointing."""
         import time
@@ -455,6 +457,8 @@ class TabREstimator:
                         ) * vx.size(0)
                 val_loss = val_loss_sum / max(x_va.size(0), 1)
                 record["val_loss"] = val_loss
+                if epoch_callback is not None:
+                    epoch_callback(epoch, val_loss)
 
                 if val_loss < best_val_loss - 1e-6:
                     best_val_loss = val_loss

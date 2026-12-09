@@ -1,6 +1,8 @@
 """Classical ML baselines and reference PyTorch MLP encoder for SCARF."""
 
+from collections.abc import Callable
 from copy import deepcopy
+from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
@@ -13,7 +15,13 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from src.preprocessing import ModelFamily
-from src.utils import get_device, is_cuda_available, set_global_seed
+from src.utils import (
+    get_device,
+    get_peak_gpu_memory_mb,
+    is_cuda_available,
+    reset_peak_gpu_memory,
+    set_global_seed,
+)
 
 TaskType = Literal["regression", "classification"]
 
@@ -111,6 +119,7 @@ class SupervisedTabularMLP:
         self.head_: nn.Linear | None = None
         self.best_epoch_: int = 0
         self.best_val_loss_: float = float("inf")
+        self.peak_gpu_memory_mb_: float = 0.0
 
     def get_config(self) -> dict[str, Any]:
         """Return a JSON-serializable hyperparameter dictionary."""
@@ -140,6 +149,9 @@ class SupervisedTabularMLP:
         y_train: pd.Series | np.ndarray,
         x_val: pd.DataFrame | np.ndarray | None = None,
         y_val: pd.Series | np.ndarray | None = None,
+        *,
+        checkpoint_path: str | Path | None = None,
+        epoch_callback: Callable[[int, float], None] | None = None,
     ) -> "SupervisedTabularMLP":
         """Train the encoder and linear head with optional validation early stopping.
 
@@ -148,11 +160,14 @@ class SupervisedTabularMLP:
             y_train: Training target values.
             x_val: Optional preprocessed validation features for early stopping.
             y_val: Optional validation target values.
+            checkpoint_path: Optional path to save best model weights.
+            epoch_callback: Optional callback invoked after each validation epoch.
 
         Returns:
             Fitted ``SupervisedTabularMLP`` instance.
         """
         set_global_seed(self.random_state)
+        reset_peak_gpu_memory()
         x_tr_t = self._to_tensor(x_train)
         y_tr_t = torch.from_numpy(np.asarray(y_train, dtype=np.float32))
 
@@ -212,6 +227,8 @@ class SupervisedTabularMLP:
                 with torch.no_grad():
                     val_out = self.head_(self.encoder_(x_va_t)).squeeze(-1)
                     val_loss = float(criterion(val_out, y_va_t).item())
+                if epoch_callback is not None:
+                    epoch_callback(epoch, val_loss)
                 if val_loss < best_loss - 1e-6:
                     best_loss = val_loss
                     self.best_epoch_ = epoch
@@ -232,7 +249,27 @@ class SupervisedTabularMLP:
             self.encoder_.load_state_dict(best_state[0])
             self.head_.load_state_dict(best_state[1])
 
+        self.peak_gpu_memory_mb_ = get_peak_gpu_memory_mb()
+        if checkpoint_path is not None:
+            self.save_checkpoint(checkpoint_path)
+
         return self
+
+    def save_checkpoint(self, path: str | Path) -> None:
+        """Persist trained MLP encoder and head weights to disk."""
+        assert self.encoder_ is not None and self.head_ is not None
+        dest = Path(path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(
+            {
+                "config": self.get_config(),
+                "encoder_state_dict": self.encoder_.state_dict(),
+                "head_state_dict": self.head_.state_dict(),
+                "best_epoch": self.best_epoch_,
+                "best_val_loss": self.best_val_loss_,
+            },
+            dest,
+        )
 
     def _forward_logits(self, x: pd.DataFrame | np.ndarray) -> np.ndarray:
         if self.encoder_ is None or self.head_ is None:
@@ -265,6 +302,7 @@ def build_baseline_model(
     task_type: TaskType,
     random_state: int = 42,
     use_gpu: bool | None = None,
+    overrides: dict[str, Any] | None = None,
 ) -> tuple[Any, ModelFamily, dict[str, Any]]:
     """Instantiate a documented baseline model and its preprocessing profile.
 
@@ -277,6 +315,7 @@ def build_baseline_model(
         random_state: Fixed random seed for reproducibility.
         use_gpu: Whether to enable CUDA GPU acceleration. Defaults to
             auto-detection via ``torch.cuda.is_available()``.
+        overrides: Optional hyperparameter override dictionary.
 
     Returns:
         Tuple of ``(estimator, model_family, config_dict)``.
@@ -285,13 +324,23 @@ def build_baseline_model(
     xgb_device = "cuda" if gpu_enabled else "cpu"
     cb_task_type = "GPU" if gpu_enabled else "CPU"
     mlp_device = "cuda" if gpu_enabled else "cpu"
+    extra = overrides or {}
 
     if task_type == "regression":
         if model_name == "ridge":
-            params = {"alpha": 1.0, "random_state": random_state}
+            params: dict[str, Any] = {
+                "alpha": 1.0,
+                "random_state": random_state,
+                **extra,
+            }
             return Ridge(**params), "linear", params
         if model_name == "random_forest":
-            params = {"n_estimators": 200, "random_state": random_state, "n_jobs": -1}
+            params = {
+                "n_estimators": 200,
+                "random_state": random_state,
+                "n_jobs": -1,
+                **extra,
+            }
             return RandomForestRegressor(**params), "tree", params
         if model_name == "xgboost":
             from xgboost import XGBRegressor
@@ -306,6 +355,7 @@ def build_baseline_model(
                 "device": xgb_device,
                 "random_state": random_state,
                 "n_jobs": -1,
+                **extra,
             }
             return XGBRegressor(**params), "tree", params
         if model_name == "catboost":
@@ -316,6 +366,7 @@ def build_baseline_model(
                 "task_type": cb_task_type,
                 "random_seed": random_state,
                 "verbose": 0,
+                **extra,
             }
             return CatBoostRegressor(**params), "tree", params
         if model_name == "mlp":
@@ -323,15 +374,26 @@ def build_baseline_model(
                 task_type="regression",
                 random_state=random_state,
                 device=mlp_device,
+                **extra,
             )
             return mlp, "scarf", mlp.get_config()
 
     elif task_type == "classification":
         if model_name == "logistic_regression":
-            params = {"C": 1.0, "max_iter": 1000, "random_state": random_state}
+            params = {
+                "C": 1.0,
+                "max_iter": 1000,
+                "random_state": random_state,
+                **extra,
+            }
             return LogisticRegression(**params), "linear", params
         if model_name == "random_forest":
-            params = {"n_estimators": 200, "random_state": random_state, "n_jobs": -1}
+            params = {
+                "n_estimators": 200,
+                "random_state": random_state,
+                "n_jobs": -1,
+                **extra,
+            }
             return RandomForestClassifier(**params), "tree", params
         if model_name == "xgboost":
             from xgboost import XGBClassifier
@@ -347,6 +409,7 @@ def build_baseline_model(
                 "device": xgb_device,
                 "random_state": random_state,
                 "n_jobs": -1,
+                **extra,
             }
             return XGBClassifier(**params), "tree", params
         if model_name == "catboost":
@@ -357,6 +420,7 @@ def build_baseline_model(
                 "task_type": cb_task_type,
                 "random_seed": random_state,
                 "verbose": 0,
+                **extra,
             }
             return CatBoostClassifier(**params), "tree", params
         if model_name == "mlp":
@@ -364,6 +428,7 @@ def build_baseline_model(
                 task_type="classification",
                 random_state=random_state,
                 device=mlp_device,
+                **extra,
             )
             return mlp, "scarf", mlp.get_config()
 

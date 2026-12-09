@@ -7,6 +7,7 @@ independent member-wise training loss, validation early stopping, and
 checkpoint/history persistence.
 """
 
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Literal
@@ -175,6 +176,7 @@ class TabMEstimator:
         y_val: np.ndarray | None = None,
         checkpoint_path: str | Path | None = None,
         history_path: str | Path | None = None,
+        epoch_callback: Callable[[int, float], None] | None = None,
     ) -> "TabMEstimator":
         """Fit official TabM with validation early stopping and checkpointing."""
         import time
@@ -277,6 +279,8 @@ class TabMEstimator:
                         ) * vx.size(0)
                 val_loss = val_loss_sum / max(x_va_t.size(0), 1)
                 record["val_loss"] = val_loss
+                if epoch_callback is not None:
+                    epoch_callback(epoch, val_loss)
 
                 if val_loss < best_val_loss - 1e-6:
                     best_val_loss = val_loss

@@ -42,6 +42,8 @@ class TabICLv2Estimator:
         task_type: TaskType,
         *,
         n_estimators: int = 8,
+        outlier_threshold: float = 4.0,
+        softmax_temperature: float = 0.9,
         batch_size: int | None = 8,
         kv_cache: bool | str = False,
         checkpoint_version: str | None = None,
@@ -53,6 +55,8 @@ class TabICLv2Estimator:
         """Initialize TabICLv2 configuration and resolve compute device."""
         self.task_type = task_type
         self.n_estimators = n_estimators
+        self.outlier_threshold = outlier_threshold
+        self.softmax_temperature = softmax_temperature
         self.batch_size = batch_size
         self.kv_cache = kv_cache
         self.checkpoint_version = checkpoint_version or (
@@ -71,9 +75,10 @@ class TabICLv2Estimator:
 
     def get_config(self) -> dict[str, Any]:
         """Return a JSON-serializable hyperparameter dictionary."""
-        return {
+        cfg: dict[str, Any] = {
             "task_type": self.task_type,
             "n_estimators": self.n_estimators,
+            "outlier_threshold": self.outlier_threshold,
             "batch_size": self.batch_size,
             "kv_cache": self.kv_cache,
             "checkpoint_version": self.checkpoint_version,
@@ -81,11 +86,15 @@ class TabICLv2Estimator:
             "random_state": self.random_state,
             "device": str(self.device),
         }
+        if self.task_type == "classification":
+            cfg["softmax_temperature"] = self.softmax_temperature
+        return cfg
 
     def _build_estimator(self) -> TabICLClassifier | TabICLRegressor:
         """Instantiate the official TabICLv2 scikit-learn estimator."""
         common_kwargs: dict[str, Any] = {
             "n_estimators": self.n_estimators,
+            "outlier_threshold": self.outlier_threshold,
             "batch_size": self.batch_size,
             "kv_cache": self.kv_cache,
             "checkpoint_version": self.checkpoint_version,
@@ -96,7 +105,9 @@ class TabICLv2Estimator:
         }
         if self.task_type == "regression":
             return TabICLRegressor(**common_kwargs)
-        return TabICLClassifier(**common_kwargs)
+        return TabICLClassifier(
+            softmax_temperature=self.softmax_temperature, **common_kwargs
+        )
 
     def fit(
         self,
