@@ -1,0 +1,65 @@
+dataset:
+  name: clf_cat_default-of-credit-card-clients
+  hf_repo: inria-soda/tabular-benchmark
+  hf_data_file: clf_cat/default-of-credit-card-clients.csv
+  raw_path: data/raw/clf_cat_default-of-credit-card-clients.parquet
+  task_type: classification
+  target: y
+
+split:
+  train_size: 0.70
+  val_size: 0.15
+  test_size: 0.15
+  random_state: 42
+  stratify: true
+
+feature_groups:
+  numerical_continuous:
+    - x1
+    - x12
+    - x13
+    - x14
+    - x15
+    - x16
+    - x17
+    - x18
+    - x19
+    - x20
+    - x21
+    - x22
+    - x23
+  numerical_discrete:
+    - x5
+  ordinal:
+    - x6
+    - x7
+    - x8
+    - x9
+    - x10
+    - x11
+  categorical:
+    - x2
+
+semantics:
+  x1: "LIMIT_BAL: Amount of given credit in NT dollars (individual and family credit)"
+  x2: "SEX: Binary gender indicator (0/1 re-encoded from UCI 1=male, 2=female)"
+  x5: "AGE: Client age in years (note: x3 EDUCATION and x4 MARRIAGE omitted in benchmark)"
+  x6: "PAY_0: Repayment status in September 2005 (-2=no consumption, -1=paid duly, 0=revolving, 1..8=months delayed)"
+  x7: "PAY_2: Repayment status in August 2005"
+  x8: "PAY_3: Repayment status in July 2005"
+  x9: "PAY_4: Repayment status in June 2005"
+  x10: "PAY_5: Repayment status in May 2005"
+  x11: "PAY_6: Repayment status in April 2005"
+  x12: "BILL_AMT1: Bill statement amount in September 2005 (NT dollars)"
+  x13: "BILL_AMT2: Bill statement amount in August 2005 (NT dollars)"
+  x14: "BILL_AMT3: Bill statement amount in July 2005 (NT dollars)"
+  x15: "BILL_AMT4: Bill statement amount in June 2005 (NT dollars)"
+  x16: "BILL_AMT5: Bill statement amount in May 2005 (NT dollars)"
+  x17: "BILL_AMT6: Bill statement amount in April 2005 (NT dollars)"
+  x18: "PAY_AMT1: Amount of previous payment in September 2005 (NT dollars)"
+  x19: "PAY_AMT2: Amount of previous payment in August 2005 (NT dollars)"
+  x20: "PAY_AMT3: Amount of previous payment in July 2005 (NT dollars)"
+  x21: "PAY_AMT4: Amount of previous payment in June 2005 (NT dollars)"
+  x22: "PAY_AMT5: Amount of previous payment in May 2005 (NT dollars)"
+  x23: "PAY_AMT6: Amount of previous payment in April 2005 (NT dollars)"
+  y: "Target: Default payment next month (0 = no default, 1 = default)"

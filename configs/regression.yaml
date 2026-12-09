@@ -1,0 +1,53 @@
+dataset:
+  name: reg_num_house_sales
+  hf_repo: inria-soda/tabular-benchmark
+  hf_data_file: reg_num/house_sales.csv
+  raw_path: data/raw/reg_num_house_sales.parquet
+  task_type: regression
+  target: price
+
+split:
+  train_size: 0.70
+  val_size: 0.15
+  test_size: 0.15
+  random_state: 42
+  stratify: false
+
+feature_groups:
+  numerical_continuous:
+    - sqft_living
+    - sqft_lot
+    - sqft_above
+    - sqft_basement
+    - lat
+    - long
+    - sqft_living15
+    - sqft_lot15
+  numerical_discrete:
+    - bedrooms
+    - bathrooms
+    - yr_built
+    - yr_renovated
+    - date_month
+    - date_day
+  ordinal:
+    - grade
+  categorical: []
+
+semantics:
+  bedrooms: "Number of bedrooms in the property"
+  bathrooms: "Number of bathrooms (quarter-bath increments, e.g., 0.25 = sink/toilet)"
+  sqft_living: "Interior living space area in square feet"
+  sqft_lot: "Land lot area in square feet"
+  grade: "King County building construction and design quality grade (1-13 ordinal scale)"
+  sqft_above: "Interior living area above ground level in square feet"
+  sqft_basement: "Interior living area below ground level (basement) in square feet"
+  yr_built: "Year the house was originally constructed"
+  yr_renovated: "Year of last renovation (0 indicates no recorded renovation)"
+  lat: "Latitude coordinate (King County, Washington)"
+  long: "Longitude coordinate (King County, Washington)"
+  sqft_living15: "Mean interior living area of the 15 nearest neighboring houses (sq ft)"
+  sqft_lot15: "Mean land lot area of the 15 nearest neighboring houses (sq ft)"
+  date_month: "Calendar month of the sale (1-12; cyclical temporal feature)"
+  date_day: "Day of the month of the sale (1-31; cyclical temporal feature)"
+  price: "Target: natural log of house sale price (pre-transformed in tabular-benchmark)"

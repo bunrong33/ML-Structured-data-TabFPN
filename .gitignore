@@ -33,5 +33,8 @@ checkpoints/
 # Tests
 .pytest_cache/
 
+# CatBoost artifacts
+catboost_info/
+
 # Keep empty directories
 !.gitkeep
