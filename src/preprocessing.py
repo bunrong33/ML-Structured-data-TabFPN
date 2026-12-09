@@ -217,6 +217,22 @@ def engineer_credit_default_features(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def _make_power_scaler() -> Pipeline:
+    """Create a numerically stable Yeo-Johnson + standardization pipeline.
+
+    Pre-scaling with ``StandardScaler`` brings large-magnitude features (e.g.,
+    ``sqft_lot``, ``yr_built``, or ``x1`` credit limits) to O(1) scale before
+    Yeo-Johnson MLE optimization, preventing ``np.power`` overflow and SciPy
+    ``BracketError`` on ``scipy >= 1.15``.
+    """
+    return Pipeline(
+        [
+            ("pre_scale", StandardScaler()),
+            ("power", PowerTransformer(method="yeo-johnson", standardize=True)),
+        ]
+    )
+
+
 def _build_regression_column_transformer(
     feature_set: FeatureSet,
     model_family: ModelFamily,
@@ -248,7 +264,7 @@ def _build_regression_column_transformer(
         transformers: list[tuple[str, Any, list[str]]] = [
             (
                 "num_power",
-                PowerTransformer(method="yeo-johnson", standardize=True),
+                _make_power_scaler(),
                 num_cols,
             ),
         ]
@@ -292,7 +308,7 @@ def _build_regression_column_transformer(
         transformers = [
             (
                 "num_power",
-                PowerTransformer(method="yeo-johnson", standardize=True),
+                _make_power_scaler(),
                 num_cols,
             ),
         ]
@@ -335,7 +351,7 @@ def _build_classification_column_transformer(
         transformers: list[tuple[str, Any, list[str]]] = [
             (
                 "num_power",
-                PowerTransformer(method="yeo-johnson", standardize=True),
+                _make_power_scaler(),
                 num_cols,
             ),
             (
@@ -395,7 +411,7 @@ def _build_classification_column_transformer(
         transformers = [
             (
                 "num_power",
-                PowerTransformer(method="yeo-johnson", standardize=True),
+                _make_power_scaler(),
                 num_cols,
             ),
             (
