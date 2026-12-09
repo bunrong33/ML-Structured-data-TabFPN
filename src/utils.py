@@ -41,6 +41,31 @@ def get_device_summary() -> str:
     return "cpu"
 
 
+def sync_if_cuda() -> None:
+    """Synchronize CUDA streams for accurate wall-clock timing."""
+    import torch
+
+    if torch.cuda.is_available():
+        torch.cuda.synchronize()
+
+
+def reset_peak_gpu_memory() -> None:
+    """Reset PyTorch peak CUDA memory statistics when a GPU is active."""
+    import torch
+
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
+
+
+def get_peak_gpu_memory_mb() -> float:
+    """Return peak allocated CUDA memory in megabytes (0.0 on CPU)."""
+    import torch
+
+    if torch.cuda.is_available():
+        return float(torch.cuda.max_memory_allocated() / (1024**2))
+    return 0.0
+
+
 def set_global_seed(seed: int = 42) -> None:
     """Fix random seeds across Python, NumPy, and PyTorch for reproducibility.
 

@@ -14,9 +14,12 @@ dependencies = [
     "pandas>=2.2.0",
     "pyarrow>=15.0.0",
     "pyyaml>=6.0.0",
+    "rtdl-num-embeddings>=0.0.12",
     "scikit-learn>=1.4.0",
     "scipy>=1.12.0",
     "seaborn>=0.13.0",
+    "tabicl>=2.2.1",
+    "tabm>=0.0.3",
     "torch>=2.2.0",
     "xgboost>=2.0.0",
 ]
